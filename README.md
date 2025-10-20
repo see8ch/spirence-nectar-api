@@ -522,7 +522,6 @@ Single-session content focused on specific topics. Seminars are standalone educa
 - **Courses:** Have multiple sessions accessible via `/course/{id}` or individual `/session/{id}` endpoints
 - **Seminars:** Single content pieces accessible via `/seminar/{id}` endpoint only
 - **Sessions:** Individual components of courses, accessible via `/session/{id}` endpoint
-```
 
 ## Best Practices
 
