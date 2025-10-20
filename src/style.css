@@ -276,6 +276,10 @@ p {
     box-shadow: var(--block-shadow);
 }
 
+.session-media iframe {
+    margin-top: 1.5rem
+}
+
 a.json-toggle {
     display: inline-block;
     margin-top: 0.5rem;

@@ -205,4 +205,53 @@ async function getSpirenceContent(username, appPassword, type, id) {
     }
 }
 
-export { getSpirenceContent, getCoursesOnly, getSeminarsOnly };
+async function searchSpirenceContent(username, appPassword, query, options = {}) {
+    const auth = 'Basic ' + btoa(`${username}:${appPassword}`);
+    const endpoints = API_CONFIG.getEndpoints();
+    
+    try {
+        if (!query || query.trim() === '') {
+            throw new Error('Search query is required');
+        }
+        
+        // Build query parameters
+        const params = new URLSearchParams();
+        params.append('q', query.trim());
+        
+        // Add optional parameters
+        if (options.types) {
+            params.append('types', options.types);
+        }
+        if (options.fields) {
+            params.append('fields', options.fields);
+        }
+        if (options.limit) {
+            params.append('limit', options.limit);
+        }
+        
+        const searchEndpoint = `${endpoints.search}?${params.toString()}`;
+        // console.log('Searching content from Nectar API:', searchEndpoint);
+        
+        const searchRes = await fetch(searchEndpoint, {
+            headers: {
+                'Authorization': auth,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        });
+        
+        if (!searchRes.ok) {
+            throw new Error(`Error searching content: ${searchRes.status} ${searchRes.statusText}`);
+        }
+        
+        const searchResults = await searchRes.json();
+        // console.log(`Found ${searchResults.total} results for query: ${query}`);
+        return searchResults;
+
+    } catch (error) {
+        console.error('Error in searchSpirenceContent:', error);
+        throw error;
+    }
+}
+
+export { getSpirenceContent, getCoursesOnly, getSeminarsOnly, searchSpirenceContent };

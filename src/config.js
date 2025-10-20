@@ -17,7 +17,8 @@ export const API_CONFIG = {
             course: (id) => `${base}/course/${id}`,
             session: (id) => `${base}/session/${id}`,
             seminars: `${base}/seminars`,
-            seminar: (id) => `${base}/seminar/${id}`
+            seminar: (id) => `${base}/seminar/${id}`,
+            search: `${base}/search`
         };
     }
 };

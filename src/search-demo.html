@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="none" />
+    <title>Spirence API - Search Demo</title>
+    <script src="https://kit.fontawesome.com/0a2cd6c13c.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="https://app.spirencewellness.local/wp-content/uploads/2025/09/cropped-favicon-32x32.png" sizes="32x32">
+    <link rel="icon" href="https://app.spirencewellness.local/wp-content/uploads/2025/09/cropped-favicon-192x192.png" sizes="192x192">
+    <link rel="apple-touch-icon" href="https://app.spirencewellness.local/wp-content/uploads/2025/09/cropped-favicon-180x180.png">
+    <meta name="msapplication-TileImage" content="https://app.spirencewellness.local/wp-content/uploads/2025/09/cropped-favicon-270x270.png">
+    
+    <script type="module">
+        import { API_USER, API_PASSWORD, API_CONFIG } from './config.js';
+        import { searchSpirenceContent, getSpirenceContent } from './api.js';
+        
+        // Helper function to format taxonomy slugs
+        function formatSlug(slug) {
+            return slug
+                .replace(/-/g, ' ')
+                .replace(/\b\w/g, char => char.toUpperCase());
+        }
+
+        // Helper function to decode HTML entities
+        function decodeHtmlEntities(text) {
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = text;
+            return textarea.value;
+        }
+
+        // Initialize search interface when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchForm = document.getElementById('search-form');
+            const searchInput = document.getElementById('search-input');
+            const contentTypesSelect = document.getElementById('content-types');
+            const searchFieldsSelect = document.getElementById('search-fields');
+            const limitInput = document.getElementById('limit-input');
+            const searchButton = document.getElementById('search-button');
+            const resultsContainer = document.getElementById('results-container');
+            const detailsContainer = document.getElementById('details-container');
+
+            // Handle search form submission
+            searchForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                await performSearch();
+            });
+
+            // Also handle Enter key in search input
+            searchInput.addEventListener('keypress', async function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    await performSearch();
+                }
+            });
+
+            async function performSearch() {
+                const query = searchInput.value.trim();
+                if (!query) {
+                    alert('Please enter a search query');
+                    return;
+                }
+
+                // Prepare search options
+                const options = {};
+                
+                // Get selected content types
+                const selectedTypes = Array.from(contentTypesSelect.selectedOptions)
+                    .map(option => option.value);
+                if (selectedTypes.length > 0) {
+                    options.types = selectedTypes.join(',');
+                }
+
+                // Get selected search fields
+                const selectedFields = Array.from(searchFieldsSelect.selectedOptions)
+                    .map(option => option.value);
+                if (selectedFields.length > 0) {
+                    options.fields = selectedFields.join(',');
+                }
+
+                // Get limit if specified
+                const limit = parseInt(limitInput.value);
+                if (limit > 0 && limit <= 100) {
+                    options.limit = limit;
+                }
+
+                // Show loading state
+                searchButton.disabled = true;
+                searchButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Searching...';
+                resultsContainer.innerHTML = '<p><i class="fa-solid fa-spinner fa-spin"></i> Searching...</p>';
+                detailsContainer.innerHTML = '';
+
+                try {
+                    console.log('Searching with query:', query, 'options:', options);
+                    const searchResults = await searchSpirenceContent(API_USER, API_PASSWORD, query, options);
+                    console.log('Search results:', searchResults);
+                    
+                    displaySearchResults(searchResults);
+                } catch (error) {
+                    console.error('Search error:', error);
+                    resultsContainer.innerHTML = `<div class="error">
+                        <h3>Search Error</h3>
+                        <p>${error.message}</p>
+                        <p>Please check your credentials and try again.</p>
+                    </div>`;
+                } finally {
+                    searchButton.disabled = false;
+                    searchButton.innerHTML = '<i class="fa-solid fa-search"></i> Search';
+                }
+            }
+
+            function displaySearchResults(searchResults) {
+                if (searchResults.total === 0) {
+                    resultsContainer.innerHTML = `
+                        <div class="no-results">
+                            <h3>No Results Found</h3>
+                            <p>No content found for "${searchResults.query}". Try different keywords or search criteria.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = `
+                    <div class="search-summary">
+                        <h3>Search Results</h3>
+                        <p>Found <strong>${searchResults.total}</strong> result${searchResults.total !== 1 ? 's' : ''} for "<strong>${decodeHtmlEntities(searchResults.query)}</strong>"</p>
+                    </div>
+                    <div class="results-list">
+                `;
+
+                searchResults.results.forEach((result, index) => {
+                    const title = decodeHtmlEntities(result.title || 'Untitled');
+                    const subtitle = decodeHtmlEntities(result.subtitle || '');
+                    const description = decodeHtmlEntities(result.description || '');
+                    const categories = result.category && result.category.length ? 
+                        result.category.map(formatSlug).join(', ') : 'None';
+                    
+                    let typeLabel = result.type.charAt(0).toUpperCase() + result.type.slice(1);
+                    let typeIcon = '';
+                    switch(result.type) {
+                        case 'course':
+                            typeIcon = 'fa-graduation-cap';
+                            break;
+                        case 'seminar':
+                            typeIcon = 'fa-presentation';
+                            break;
+                        case 'session':
+                            typeIcon = 'fa-play-circle';
+                            break;
+                    }
+
+                    html += `
+                        <div class="result-item" data-type="${result.type}" data-id="${result.id}">
+                            <div class="result-header">
+                                <div class="result-type">
+                                    <i class="fa-solid ${typeIcon}"></i>
+                                    <span class="type-label">${typeLabel}</span>
+                                </div>
+                                <button class="view-details-btn" data-type="${result.type}" data-id="${result.id}">
+                                    <i class="fa-solid fa-eye"></i> View Details
+                                </button>
+                            </div>
+                            <h4 class="result-title">${title}</h4>
+                            ${subtitle ? `<p class="result-subtitle">${subtitle}</p>` : ''}
+                            ${description ? `<p class="result-description">${description}</p>` : ''}
+                            <div class="result-meta">
+                                <span class="categories"><strong>Categories:</strong> ${categories}</span>
+                                ${result.sessions ? `<span class="session-count">${result.sessions.length} session${result.sessions.length !== 1 ? 's' : ''}</span>` : ''}
+                                ${result.parentCourse ? `<span class="parent-course">Part of Course ID: ${result.parentCourse}</span>` : ''}
+                                ${result.date ? `<span class="date">Date: ${new Date(result.date).toLocaleDateString()}</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += '</div>';
+                resultsContainer.innerHTML = html;
+
+                // Add click handlers for "View Details" buttons
+                const viewDetailsButtons = resultsContainer.querySelectorAll('.view-details-btn');
+                viewDetailsButtons.forEach(button => {
+                    button.addEventListener('click', async function() {
+                        const type = this.dataset.type;
+                        const id = this.dataset.id;
+                        await loadContentDetails(type, id);
+                    });
+                });
+            }
+
+            async function loadContentDetails(type, id) {
+                detailsContainer.innerHTML = '<p><i class="fa-solid fa-spinner fa-spin"></i> Loading details...</p>';
+                
+                try {
+                    const content = await getSpirenceContent(API_USER, API_PASSWORD, type, id);
+                    console.log('Content details:', content);
+                    displayContentDetails(content, type);
+                } catch (error) {
+                    console.error('Error loading content details:', error);
+                    detailsContainer.innerHTML = `<div class="error">
+                        <h3>Error Loading Details</h3>
+                        <p>${error.message}</p>
+                    </div>`;
+                }
+            }
+
+            function displayContentDetails(content, type) {
+                const title = decodeHtmlEntities(content.title || 'Untitled');
+                const subtitle = decodeHtmlEntities(content.subtitle || '');
+                const description = decodeHtmlEntities(content.description || '');
+                const categories = content.category && content.category.length ? 
+                    content.category.map(formatSlug).join(', ') : 'None';
+
+                let html = `
+                    <div class="content-details">
+                        <div class="content-header">
+                            <h3>${title}</h3>
+                            ${subtitle ? `<h4>${subtitle}</h4>` : ''}
+                            <div class="content-type-badge ${type}">
+                                ${type.charAt(0).toUpperCase() + type.slice(1)} ID: ${content.id}
+                            </div>
+                        </div>
+                `;
+
+                // Show thumbnail if available
+                if (content.thumbnail) {
+                    html += `
+                        <div class="content-thumbnail">
+                            <img src="${content.thumbnail}" alt="${title}" />
+                        </div>
+                    `;
+                }
+
+                // Description
+                if (description) {
+                    html += `<div class="content-description">${description}</div>`;
+                }
+
+                // Categories and pathways
+                html += `
+                    <div class="content-meta">
+                        <p><strong>Categories:</strong> ${categories}</p>
+                `;
+
+                if (content.pathway && content.pathway.length > 0) {
+                    const pathways = content.pathway.map(formatSlug).join(', ');
+                    html += `<p><strong>Pathways:</strong> ${pathways}</p>`;
+                }
+
+                if (content.date) {
+                    const date = new Date(content.date);
+                    html += `<p><strong>Date:</strong> ${date.toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    })}</p>`;
+                }
+
+                // Contributor information
+                if (content.contributor) {
+                    let contributorText = '<p><strong>Contributor:</strong> ';
+                    if (Array.isArray(content.contributor)) {
+                        contributorText += content.contributor
+                            .filter(contrib => contrib.name)
+                            .map(contrib => contrib.display || contrib.name)
+                            .join(', ');
+                    } else if (content.contributor.name) {
+                        contributorText += content.contributor.display || content.contributor.name;
+                    }
+                    contributorText += '</p>';
+                    html += contributorText;
+                }
+
+                html += '</div>';
+
+                // Sessions (for courses)
+                if (content.sessions && content.sessions.length > 0) {
+                    html += `
+                        <div class="sessions-section">
+                            <h4>Sessions (${content.sessions.length})</h4>
+                            <div class="sessions-list">
+                    `;
+
+                    content.sessions.forEach((session, index) => {
+                        const sessionTitle = decodeHtmlEntities(session.title || 'Untitled Session');
+                        const sessionDescription = decodeHtmlEntities(session.description || '');
+                        
+                        html += `
+                            <div class="session-item">
+                                <h5>Session ${index + 1}: ${sessionTitle}</h5>
+                                ${sessionDescription ? `<p>${sessionDescription}</p>` : ''}
+                                
+                                <div class="session-media">
+                        `;
+
+                        if (session.thumbnail) {
+                            html += `<img src="${session.thumbnail}" alt="${sessionTitle}" class="session-thumbnail" />`;
+                        }
+
+                        if (session.audio) {
+                            html += `
+                                <div class="audio-player">
+                                    <audio controls>
+                                        <source src="${session.audio}" type="audio/mpeg">
+                                        Your browser does not support the audio element.
+                                    </audio>
+                                </div>
+                            `;
+                        }
+
+                        if (session.vimeoId) {
+                            html += `
+                                <div class="video-player">
+                                    <iframe src="https://player.vimeo.com/video/${session.vimeoId}" 
+                                            width="640" height="360" frameborder="0" 
+                                            allow="autoplay; fullscreen" allowfullscreen>
+                                    </iframe>
+                                </div>
+                            `;
+                        }
+
+                        html += '</div></div>';
+                    });
+
+                    html += '</div></div>';
+                } else if (type === 'seminar') {
+                    // For seminars, show media directly
+                    html += '<div class="seminar-media">';
+                    
+                    if (content.audio) {
+                        html += `
+                            <div class="audio-player">
+                                <h4>Audio</h4>
+                                <audio controls>
+                                    <source src="${content.audio}" type="audio/mpeg">
+                                    Your browser does not support the audio element.
+                                </audio>
+                            </div>
+                        `;
+                    }
+
+                    if (content.vimeoId) {
+                        html += `
+                            <div class="video-player">
+                                <h4>Video</h4>
+                                <iframe src="https://player.vimeo.com/video/${content.vimeoId}" 
+                                        width="640" height="360" frameborder="0" 
+                                        allow="autoplay; fullscreen" allowfullscreen>
+                                </iframe>
+                            </div>
+                        `;
+                    }
+
+                    html += '</div>';
+                }
+
+                // JSON response display
+                html += `
+                    <div class="json-section">
+                        <h4>API Response</h4>
+                        <button class="json-toggle" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">
+                            <i class="fa-solid fa-code"></i> Show/Hide JSON
+                        </button>
+                        <pre class="json-response" style="display: none;"><code>${JSON.stringify(content, null, 2)}</code></pre>
+                    </div>
+                `;
+
+                html += '</div>';
+                detailsContainer.innerHTML = html;
+                
+                // Scroll to details
+                detailsContainer.scrollIntoView({ behavior: 'smooth' });
+            }
+
+            // Add some example searches
+            const exampleQueries = [
+                'mindfulness',
+                'stress',
+                'anxiety',
+                'depression',
+                'leadership',
+                'workplace',
+                'trauma',
+                'addiction'
+            ];
+
+            const examplesContainer = document.getElementById('example-searches');
+            exampleQueries.forEach(query => {
+                const button = document.createElement('button');
+                button.className = 'example-search-btn';
+                button.textContent = query;
+                button.addEventListener('click', function() {
+                    searchInput.value = query;
+                    performSearch();
+                });
+                examplesContainer.appendChild(button);
+            });
+        });
+    </script>
+    
+    <style>
+        .search-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .search-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .search-input-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .search-button {
+            padding: 1rem 2rem;
+            background: #007cba;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            min-width: 120px;
+        }
+
+        .search-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .search-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .option-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .option-group label {
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+
+        .option-group select,
+        .option-group input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .example-searches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .example-search-btn {
+            padding: 0.5rem 1rem;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .example-search-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .results-container {
+            margin-bottom: 2rem;
+        }
+
+        .search-summary {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+
+        .result-item {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .result-type {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .type-label {
+            background: #007cba;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .view-details-btn {
+            padding: 0.5rem 1rem;
+            background: #46b450;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .view-details-btn:hover {
+            background: #3a9940;
+        }
+
+        .result-title {
+            margin: 0 0 0.5rem 0;
+            color: #333;
+        }
+
+        .result-subtitle {
+            margin: 0 0 0.5rem 0;
+            color: #666;
+            font-style: italic;
+        }
+
+        .result-description {
+            margin: 0 0 1rem 0;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .result-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .content-details {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .content-header {
+            margin-bottom: 1.5rem;
+        }
+
+        .content-type-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            color: white;
+            font-size: 0.9rem;
+            font-weight: bold;
+            margin-top: 0.5rem;
+        }
+
+        .content-type-badge.course {
+            background: #007cba;
+        }
+
+        .content-type-badge.seminar {
+            background: #d63638;
+        }
+
+        .content-type-badge.session {
+            background: #46b450;
+        }
+
+        .content-thumbnail img {
+            max-width: 300px;
+            height: auto;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+        }
+
+        .sessions-section {
+            margin-top: 2rem;
+        }
+
+        .session-item {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .session-thumbnail {
+            max-width: 200px;
+            height: auto;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+        }
+
+        .audio-player,
+        .video-player {
+            margin: 1rem 0;
+        }
+
+        .json-section {
+            margin-top: 2rem;
+            border-top: 1px solid #ddd;
+            padding-top: 1rem;
+        }
+
+        .json-toggle {
+            padding: 0.5rem 1rem;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 1rem;
+        }
+
+        .json-response {
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 1rem;
+            overflow-x: auto;
+            font-size: 0.9rem;
+        }
+
+        .no-results,
+        .error {
+            background: white;
+            padding: 2rem;
+            border-radius: 4px;
+            text-align: center;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+
+        .error {
+            border-left: 4px solid #d63638;
+            background: #fff8f8;
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div class="docs-logo-wrapper">
+        <svg class="sw-logo" width="147" height="34" viewBox="0 0 147 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M137.677 23.0191C137.805 24.0244 138.189 24.8287 138.829 25.4319C139.487 26.0168 140.383 26.3093 141.516 26.3093C142.668 26.3093 143.646 26.1265 144.45 25.7609C144.706 25.633 144.934 25.569 145.135 25.569C145.336 25.5507 145.519 25.6238 145.684 25.7884C145.867 25.9529 145.958 26.1357 145.958 26.3367C145.958 26.7389 145.793 27.0222 145.464 27.1867C145.154 27.3512 144.87 27.4975 144.614 27.6254C144.359 27.7534 144.084 27.863 143.792 27.9544C143.116 28.1372 142.33 28.2286 141.434 28.2286C139.588 28.2286 138.153 27.7168 137.129 26.6932C136.124 25.6513 135.621 24.1798 135.621 22.2788C135.621 20.6336 136.051 19.2627 136.91 18.166C137.879 16.9413 139.24 16.3289 140.995 16.3289C142.677 16.3289 144.002 16.8956 144.971 18.0289C145.885 19.0891 146.342 20.4143 146.342 22.0046C146.342 22.2788 146.241 22.5164 146.04 22.7175C145.857 22.9185 145.62 23.0191 145.327 23.0191H137.677ZM140.995 18.0563C139.661 18.0563 138.692 18.6504 138.089 19.8385C137.869 20.2589 137.732 20.7616 137.677 21.3465H144.313C144.258 20.2863 143.865 19.4455 143.134 18.824C142.549 18.3122 141.836 18.0563 140.995 18.0563Z" fill="#ffffff"/>
+            <path d="M129.095 26.3093C129.936 26.3093 130.731 26.1083 131.481 25.7061C131.737 25.5599 131.974 25.4868 132.194 25.4868C132.413 25.4685 132.605 25.5599 132.769 25.761C132.934 25.962 133.016 26.1997 133.016 26.4739C133.016 26.7298 132.843 26.9674 132.495 27.1867C131.435 27.8814 130.247 28.2287 128.931 28.2287C127.267 28.2287 125.86 27.7077 124.708 26.6658C123.502 25.5508 122.908 24.0884 122.926 22.2788C122.926 20.4692 123.52 19.0068 124.708 17.8918C125.842 16.8316 127.249 16.3107 128.931 16.329C129.827 16.329 130.558 16.4478 131.124 16.6854C131.709 16.9047 132.166 17.1332 132.495 17.3709C132.843 17.5902 133.016 17.837 133.016 18.1112C133.016 18.3854 132.934 18.6138 132.769 18.7966C132.605 18.9794 132.44 19.0708 132.276 19.0708C132.02 19.0708 131.755 18.9977 131.481 18.8515C130.713 18.4311 129.918 18.23 129.095 18.2483C127.779 18.2483 126.756 18.623 126.024 19.3724C125.312 20.1036 124.955 21.0724 124.955 22.2788C124.955 23.4852 125.312 24.4632 126.024 25.2126C126.756 25.9438 127.779 26.3093 129.095 26.3093Z" fill="#ffffff"/>
+            <path d="M115.113 18.2208C113.797 18.2208 112.563 18.9428 111.412 20.3869V27.1045C111.412 27.3786 111.311 27.6163 111.11 27.8173C110.909 28.0184 110.671 28.1189 110.397 28.1189C110.123 28.1189 109.885 28.0184 109.684 27.8173C109.483 27.6163 109.383 27.3786 109.383 27.1045V17.4805C109.383 17.188 109.474 16.9413 109.657 16.7402C109.858 16.5391 110.105 16.4386 110.397 16.4386C110.671 16.4386 110.909 16.5391 111.11 16.7402C111.311 16.923 111.412 17.1698 111.412 17.4805V18.4127C112.015 17.7912 112.536 17.3434 112.975 17.0692C113.815 16.5757 114.62 16.3289 115.387 16.3289C116.174 16.3289 116.813 16.4477 117.307 16.6854C117.8 16.9047 118.221 17.2246 118.568 17.645C119.263 18.4676 119.61 19.4912 119.61 20.7159V27.1045C119.61 27.3786 119.509 27.6163 119.308 27.8173C119.107 28.0184 118.87 28.1189 118.595 28.1189C118.321 28.1189 118.084 28.0184 117.883 27.8173C117.682 27.6163 117.581 27.3786 117.581 27.1045V20.9353C117.581 20.0944 117.389 19.4364 117.005 18.9611C116.621 18.4676 115.991 18.2208 115.113 18.2208Z" fill="#ffffff"/>
+            <path d="M97.3416 23.0191C97.4695 24.0244 97.8534 24.8287 98.4931 25.4319C99.1512 26.0168 100.047 26.3093 101.18 26.3093C102.332 26.3093 103.31 26.1265 104.114 25.7609C104.37 25.633 104.598 25.569 104.799 25.569C105.001 25.5507 105.183 25.6238 105.348 25.7884C105.531 25.9529 105.622 26.1357 105.622 26.3367C105.622 26.7389 105.457 27.0222 105.128 27.1867C104.818 27.3512 104.534 27.4975 104.278 27.6254C104.023 27.7534 103.748 27.863 103.456 27.9544C102.78 28.1372 101.994 28.2286 101.098 28.2286C99.2517 28.2286 97.8168 27.7168 96.7932 26.6932C95.7878 25.6513 95.2852 24.1798 95.2852 22.2788C95.2852 20.6336 95.7147 19.2627 96.5738 18.166C97.5426 16.9413 98.9044 16.3289 100.659 16.3289C102.341 16.3289 103.666 16.8956 104.635 18.0289C105.549 19.0891 106.006 20.4143 106.006 22.0046C106.006 22.2788 105.905 22.5164 105.704 22.7175C105.521 22.9185 105.284 23.0191 104.991 23.0191H97.3416ZM100.659 18.0563C99.3248 18.0563 98.356 18.6504 97.7528 19.8385C97.5335 20.2589 97.3964 20.7616 97.3416 21.3465H103.977C103.922 20.2863 103.529 19.4455 102.798 18.824C102.213 18.3122 101.5 18.0563 100.659 18.0563Z" fill="#ffffff"/>
+            <path d="M88.7048 18.4402C89.765 17.0327 90.944 16.3289 92.2418 16.3289H92.3514C92.6256 16.3289 92.8541 16.4295 93.0369 16.6305C93.238 16.8133 93.3385 17.0509 93.3385 17.3434C93.3385 17.6359 93.238 17.8735 93.0369 18.0563C92.8358 18.2208 92.5891 18.3031 92.2966 18.3031H92.1869C91.4375 18.3031 90.7703 18.4859 90.1854 18.8514C89.6004 19.217 89.1069 19.6923 88.7048 20.2772V27.1045C88.7048 27.3786 88.6042 27.6163 88.4032 27.8173C88.2021 28.0184 87.9645 28.1189 87.6903 28.1189C87.4161 28.1189 87.1785 28.0184 86.9774 27.8173C86.7763 27.6163 86.6758 27.3786 86.6758 27.1045V17.4805C86.6758 17.2063 86.7672 16.9687 86.95 16.7676C87.151 16.5483 87.3978 16.4386 87.6903 16.4386C87.9645 16.4386 88.2021 16.5391 88.4032 16.7402C88.6042 16.9413 88.7048 17.188 88.7048 17.4805V18.4402Z" fill="#ffffff"/>
+            <path d="M80.3676 17.4805C80.3676 17.1698 80.4682 16.923 80.6692 16.7402C80.8703 16.5391 81.1171 16.4386 81.4095 16.4386C81.702 16.4386 81.9396 16.5391 82.1224 16.7402C82.3052 16.923 82.3966 17.1698 82.3966 17.4805V27.1045C82.3966 27.3787 82.3052 27.6163 82.1224 27.8174C81.9396 28.0184 81.702 28.119 81.4095 28.119C81.1171 28.119 80.8703 28.0184 80.6692 27.8174C80.4682 27.6163 80.3676 27.3787 80.3676 27.1045V17.4805ZM82.616 13.0661C82.616 13.3951 82.5063 13.6693 82.2869 13.8887C82.0676 14.108 81.7934 14.2177 81.4644 14.2177H81.3273C80.9983 14.2177 80.7241 14.108 80.5047 13.8887C80.3037 13.6693 80.2031 13.3951 80.2031 13.0661V12.9839C80.2031 12.6548 80.3128 12.3806 80.5321 12.1613C80.7515 11.942 81.0165 11.8323 81.3273 11.8323H81.4644C81.7934 11.8323 82.0676 11.942 82.2869 12.1613C82.5063 12.3806 82.616 12.6548 82.616 12.9839V13.0661Z" fill="#ffffff"/>
+            <path d="M67.5368 18.0289C68.6518 16.8956 69.9314 16.3289 71.3754 16.3289C72.8377 16.3289 74.0807 16.8407 75.1043 17.8644C76.2376 18.9977 76.8134 20.4691 76.8317 22.2788C76.8317 24.1067 76.2559 25.5873 75.1043 26.7206C74.0442 27.7442 72.792 28.2469 71.348 28.2286C69.9222 28.2286 68.6518 27.662 67.5368 26.5287V32.2592C67.5368 32.5516 67.4363 32.7984 67.2352 32.9995C67.0524 33.2005 66.8148 33.3011 66.5223 33.3011C66.2298 33.3011 65.9831 33.2005 65.782 32.9995C65.5992 32.7984 65.5078 32.5516 65.5078 32.2592V17.4531C65.5078 17.1789 65.5992 16.9413 65.782 16.7402C65.9831 16.5391 66.2298 16.4386 66.5223 16.4386C66.8148 16.4386 67.0524 16.5391 67.2352 16.7402C67.4363 16.923 67.5368 17.1606 67.5368 17.4531V18.0289ZM67.5368 24.6368C68.5604 25.7701 69.7486 26.3276 71.1012 26.3093C72.8195 26.3093 73.9619 25.5507 74.5286 24.0336C74.7113 23.5217 74.7936 22.9368 74.7753 22.2788C74.7753 20.9992 74.4372 19.9939 73.7608 19.2627C73.1028 18.5864 72.2162 18.2482 71.1012 18.2482C69.7486 18.2482 68.5604 18.8057 67.5368 19.9208V24.6368Z" fill="#ffffff"/>
+            <path d="M57.7736 26.3367C59.437 26.3367 60.2596 25.8158 60.2413 24.7739C60.2413 24.4448 60.0768 24.1889 59.7478 24.0061C59.4187 23.8234 59.0075 23.668 58.5139 23.54C58.0204 23.4121 57.4812 23.275 56.8962 23.1287C56.3113 22.9825 55.7629 22.7814 55.2511 22.5255C54.7393 22.2696 54.3189 21.9406 53.9899 21.5385C53.6608 21.118 53.4963 20.6062 53.4963 20.003C53.4963 19.3998 53.5877 18.888 53.7705 18.4676C53.9533 18.0289 54.2275 17.6542 54.5931 17.3434C55.3791 16.6671 56.4758 16.3289 57.8833 16.3289C59.0166 16.3289 60.1042 16.5117 61.1461 16.8773C61.3472 16.9504 61.5026 17.0784 61.6122 17.2612C61.7402 17.4257 61.8042 17.6085 61.8042 17.8095C61.8042 17.9923 61.7128 18.1751 61.53 18.3579C61.3655 18.5407 61.201 18.6321 61.0365 18.6321C60.8719 18.6321 60.6709 18.5955 60.4332 18.5224C59.7204 18.3031 58.9344 18.1934 58.0752 18.1934C57.2161 18.1934 56.5672 18.3396 56.1285 18.6321C55.6898 18.9246 55.4705 19.2901 55.4705 19.7288C55.4705 20.1493 55.635 20.46 55.964 20.6611C56.293 20.8439 56.7043 21.0084 57.1978 21.1546C57.7097 21.3008 58.258 21.4379 58.843 21.5659C59.4462 21.6938 59.9945 21.8858 60.4881 22.1417C61.6579 22.7449 62.2429 23.668 62.2429 24.911C62.2429 25.8798 61.8773 26.6566 61.1461 27.2415C60.3784 27.8996 59.2908 28.2286 57.8833 28.2286C56.3844 28.2286 55.0318 27.8905 53.8253 27.2141C53.5694 27.0313 53.4323 26.812 53.4141 26.5561C53.4141 26.2819 53.4963 26.0534 53.6608 25.8706C53.8436 25.6695 54.0264 25.569 54.2092 25.569C54.392 25.569 54.6296 25.633 54.9221 25.7609C55.7812 26.1448 56.7317 26.3367 57.7736 26.3367Z" fill="#ffffff"/>
+        </svg>
+        <span>|</span><span>NECTAR API</span>
+        </div>
+        
+        <div>
+            <p>
+                <a href="index.html"><i class="fa-solid fa-code"></i>Documentation</a>
+                <a href="demo.html"><i class="fa-solid fa-laptop-code"></i>Content Demo</a>
+                <a href="search-demo.html"><i class="fa-solid fa-search"></i>Search Demo</a>
+                <a href="https://github.com/Spirence/nectar-api" target="_blank"><i class="fa-brands fa-github"></i>Github</a>
+                <a href="https://app.spirencewellness.com/login" target="_blank"><i class="fa-solid fa-user"></i>Account</a>
+            </p>
+        </div>
+    </div>
+
+    <div class="search-container">
+        <h1>Search API Demo</h1>
+        <p>Test the search functionality across courses, seminars, and sessions. Enter a search query and configure options to see live results.</p>
+
+        <form id="search-form" class="search-form">
+            <div class="search-input-group">
+                <input type="text" id="search-input" class="search-input" placeholder="Enter search query (e.g., mindfulness, stress, leadership)" />
+                <button type="submit" id="search-button" class="search-button">
+                    <i class="fa-solid fa-search"></i> Search
+                </button>
+            </div>
+
+            <div class="search-options">
+                <div class="option-group">
+                    <label for="content-types">Content Types:</label>
+                    <select id="content-types" multiple size="3">
+                        <option value="courses" selected>Courses</option>
+                        <option value="seminars" selected>Seminars</option>
+                        <option value="sessions" selected>Sessions</option>
+                    </select>
+                </div>
+
+                <div class="option-group">
+                    <label for="search-fields">Search Fields:</label>
+                    <select id="search-fields" multiple size="3">
+                        <option value="title" selected>Title</option>
+                        <option value="description" selected>Description</option>
+                        <option value="subtitle">Subtitle</option>
+                    </select>
+                </div>
+
+                <div class="option-group">
+                    <label for="limit-input">Result Limit:</label>
+                    <input type="number" id="limit-input" min="1" max="100" placeholder="50" />
+                </div>
+            </div>
+
+            <div class="example-searches">
+                <span><strong>Quick searches:</strong></span>
+                <div id="example-searches"></div>
+            </div>
+        </form>
+
+        <div id="results-container" class="results-container">
+            <!-- Search results will appear here -->
+        </div>
+
+        <div id="details-container" class="details-container">
+            <!-- Content details will appear here -->
+        </div>
+    </div>
+
+</body>
+</html>

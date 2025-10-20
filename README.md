@@ -143,6 +143,43 @@ const response = await fetch('https://app.spirencewellness.com/nectar/seminar/80
 const seminar = await response.json();
 ```
 
+#### Search Content
+**GET** `/search` - Search across courses, seminars, and sessions. Returns unified search results with content type identification.
+
+**Query Parameters:**
+- `q` or `query` (required): Search query string
+- `types` (optional): Comma-separated list of content types to search (`courses`, `seminars`, `sessions`). Default: `courses,seminars,sessions`
+- `fields` (optional): Comma-separated list of fields to search (`title`, `description`, `subtitle`). Default: `title,description`
+- `limit` (optional): Maximum number of results (1-100). Default: 50
+
+```javascript
+// Basic search
+const response = await fetch('https://app.spirencewellness.com/nectar/search?q=mindfulness', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+// Advanced search with options
+const searchUrl = new URL('https://app.spirencewellness.com/nectar/search');
+searchUrl.searchParams.append('q', 'stress management');
+searchUrl.searchParams.append('types', 'courses,seminars');
+searchUrl.searchParams.append('fields', 'title,description');
+searchUrl.searchParams.append('limit', '20');
+
+const response = await fetch(searchUrl, {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const searchResults = await response.json();
+```
+
 ## Response Format
 
 ### Course List Response
@@ -288,6 +325,73 @@ const seminar = await response.json();
 }
 ```
 
+### Search Response
+
+**GET** `/search` returns a search results object with metadata and an array of results:
+
+```json
+{
+  "query": "mindfulness",
+  "total": 3,
+  "results": [
+    {
+      "type": "course",
+      "id": 123,
+      "title": "Mindfulness for Stress Relief",
+      "subtitle": "A comprehensive guide to mindfulness practice",
+      "description": "Learn practical mindfulness techniques to manage stress and improve well-being...",
+      "category": ["mindfulness", "stress"],
+      "pathway": ["mental-health"],
+      "thumbnail": "https://example.com/course-thumbnail.jpg",
+      "publishDate": "2025-01-15T10:00:00-05:00",
+      "sessions": [456, 457, 458],
+      "contributor": {
+        "name": "Dr. John Doe",
+        "credentials": "PhD, LMFT",
+        "display": "Dr. John Doe | PhD, LMFT"
+      }
+    },
+    {
+      "type": "seminar",
+      "id": 789,
+      "title": "Mindful Leadership in Crisis",
+      "subtitle": "Leading with awareness and compassion",
+      "description": "Explore how mindful leadership principles can guide teams through challenging times...",
+      "category": ["leadership", "mindfulness"],
+      "pathway": ["leadership"],
+      "thumbnail": "https://example.com/seminar-thumbnail.jpg",
+      "publishDate": "2025-02-10T14:00:00-05:00",
+      "date": "2025-02-10 14:00:00",
+      "contributor": [
+        {
+          "name": "Dr. Sarah Wilson",
+          "credentials": "PhD",
+          "display": "Dr. Sarah Wilson | PhD"
+        }
+      ]
+    },
+    {
+      "type": "session",
+      "id": 456,
+      "title": "Basic Mindfulness Meditation",
+      "subtitle": "",
+      "description": "Introduction to mindfulness meditation practices...",
+      "category": ["meditation"],
+      "thumbnail": "https://example.com/session-thumbnail.jpg",
+      "publishDate": "2025-01-15T10:00:00-05:00",
+      "parentCourse": 123,
+      "contributor": [
+        {
+          "name": "Dr. John Doe",
+          "credentials": "PhD, LMFT",
+          "display": "Dr. John Doe | PhD, LMFT"
+        }
+      ]
+    }
+  ]
+}
+```
+
 > **Session Discovery:** The course list includes session IDs so you can either:
 > - Call `/course/{id}` to get the full course with all session details
 > - Call `/session/{sessionId}` to get individual session content
@@ -366,6 +470,53 @@ fetch('https://app.spirencewellness.com/nectar/seminars', {
 .then(response => response.json())
 .then(seminars => {
   console.log('Seminars:', seminars);
+});
+```
+
+### Search Content (JavaScript)
+
+```javascript
+// Search for content
+const username = 'username';
+const password = 'password';
+const credentials = btoa(`${username}:${password}`);
+
+// Basic search
+fetch('https://app.spirencewellness.com/nectar/search?q=mindfulness', {
+  method: 'GET',
+  headers: {
+    'Authorization': `Basic ${credentials}`,
+    'Content-Type': 'application/json'
+  }
+})
+.then(response => response.json())
+.then(searchResults => {
+  console.log(`Found ${searchResults.total} results for "${searchResults.query}"`);
+  searchResults.results.forEach(result => {
+    console.log(`${result.type}: ${result.title}`);
+  });
+});
+
+// Advanced search with parameters
+const searchParams = new URLSearchParams({
+  q: 'stress management',
+  types: 'courses,seminars',
+  fields: 'title,description',
+  limit: '10'
+});
+
+fetch(`https://app.spirencewellness.com/nectar/search?${searchParams}`, {
+  method: 'GET',
+  headers: {
+    'Authorization': `Basic ${credentials}`,
+    'Content-Type': 'application/json'
+  }
+})
+.then(response => response.json())
+.then(searchResults => {
+  console.log('Advanced search results:', searchResults);
+});
+```
   seminars.forEach(seminar => {
     console.log(`- ${seminar.title}`);
     if (seminar.date) {
@@ -400,6 +551,16 @@ curl -X GET "https://app.spirencewellness.com/nectar/seminars" \
 
 # Get specific seminar
 curl -X GET "https://app.spirencewellness.com/nectar/seminar/8020" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Search content
+curl -X GET "https://app.spirencewellness.com/nectar/search?q=mindfulness" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Advanced search with parameters
+curl -X GET "https://app.spirencewellness.com/nectar/search?q=stress%20management&types=courses,seminars&limit=10" \
   -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
   -H "Content-Type: application/json"
 ```

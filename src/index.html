@@ -201,6 +201,45 @@ const seminars = await response.json();</code></pre>
 const seminar = await response.json();</code></pre>
     </div>
 
+    <h4>Search Content</h4>
+    <p><strong>GET</strong> <code>/search</code> Search across courses, seminars, and sessions. Returns unified search results with content type identification.</p>
+    
+    <p><strong>Query Parameters:</strong></p>
+    <ul>
+      <li><code>q</code> or <code>query</code> (required): Search query string</li>
+      <li><code>types</code> (optional): Comma-separated list of content types to search (<code>courses</code>, <code>seminars</code>, <code>sessions</code>). Default: <code>courses,seminars,sessions</code></li>
+      <li><code>fields</code> (optional): Comma-separated list of fields to search (<code>title</code>, <code>description</code>, <code>subtitle</code>). Default: <code>title,description</code></li>
+      <li><code>limit</code> (optional): Maximum number of results (1-100). Default: 50</li>
+    </ul>
+    
+    <div class="code-block">
+<pre><code>// Basic search
+const response = await fetch('https://app.spirencewellness.com/nectar/search?q=mindfulness', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+// Advanced search with options
+const searchUrl = new URL('https://app.spirencewellness.com/nectar/search');
+searchUrl.searchParams.append('q', 'stress management');
+searchUrl.searchParams.append('types', 'courses,seminars');
+searchUrl.searchParams.append('fields', 'title,description');
+searchUrl.searchParams.append('limit', '20');
+
+const response = await fetch(searchUrl, {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const searchResults = await response.json();</code></pre>
+    </div>
+
     <h2 id="data-structure">Response Format</h2>
 
     <h3>Course List Response</h3>
@@ -313,6 +352,71 @@ const seminar = await response.json();</code></pre>
   },
   "audio": "https://example.com/seminar-audio.mp3",
   "vimeoId": "1095087916?h=ceba0b27ed"
+}</code></pre>
+    </div>
+
+    <h3>Search Response</h3>
+    <p><strong>GET</strong> <code>/search</code> returns a search results object with metadata and an array of results:</p>
+    <div class="code-block">
+<pre><code>{
+  "query": "mindfulness",
+  "total": 3,
+  "results": [
+    {
+      "type": "course",
+      "id": 123,
+      "title": "Mindfulness for Stress Relief",
+      "subtitle": "A comprehensive guide to mindfulness practice",
+      "description": "Learn practical mindfulness techniques to manage stress and improve well-being...",
+      "category": ["mindfulness", "stress"],
+      "pathway": ["mental-health"],
+      "thumbnail": "https://example.com/course-thumbnail.jpg",
+      "publishDate": "2025-01-15T10:00:00-05:00",
+      "sessions": [456, 457, 458],
+      "contributor": {
+        "name": "Dr. John Doe",
+        "credentials": "PhD, LMFT",
+        "display": "Dr. John Doe | PhD, LMFT"
+      }
+    },
+    {
+      "type": "seminar",
+      "id": 789,
+      "title": "Mindful Leadership in Crisis",
+      "subtitle": "Leading with awareness and compassion",
+      "description": "Explore how mindful leadership principles can guide teams through challenging times...",
+      "category": ["leadership", "mindfulness"],
+      "pathway": ["leadership"],
+      "thumbnail": "https://example.com/seminar-thumbnail.jpg",
+      "publishDate": "2025-02-10T14:00:00-05:00",
+      "date": "2025-02-10 14:00:00",
+      "contributor": [
+        {
+          "name": "Dr. Sarah Wilson",
+          "credentials": "PhD",
+          "display": "Dr. Sarah Wilson | PhD"
+        }
+      ]
+    },
+    {
+      "type": "session",
+      "id": 456,
+      "title": "Basic Mindfulness Meditation",
+      "subtitle": "",
+      "description": "Introduction to mindfulness meditation practices...",
+      "category": ["meditation"],
+      "thumbnail": "https://example.com/session-thumbnail.jpg",
+      "publishDate": "2025-01-15T10:00:00-05:00",
+      "parentCourse": 123,
+      "contributor": [
+        {
+          "name": "Dr. John Doe",
+          "credentials": "PhD, LMFT",
+          "display": "Dr. John Doe | PhD, LMFT"
+        }
+      ]
+    }
+  ]
 }</code></pre>
     </div>
 
@@ -437,6 +541,16 @@ curl -X GET "https://app.spirencewellness.com/nectar/seminars" \
 
 # Get specific seminar
 curl -X GET "https://app.spirencewellness.com/nectar/seminar/8020" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Search content
+curl -X GET "https://app.spirencewellness.com/nectar/search?q=mindfulness" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Advanced search with parameters
+curl -X GET "https://app.spirencewellness.com/nectar/search?q=stress%20management&types=courses,seminars&limit=10" \
   -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
   -H "Content-Type: application/json"</code></pre>
     </div>
@@ -626,7 +740,7 @@ try {
         <tr>
           <td><code>/seminars</code></td>
           <td>GET</td>
-          <td>Get all accessible seminars (excludes future dates)</td>
+          <td>Get all accessible seminars</td>
           <td>Array of seminar objects</td>
         </tr>
         <tr>
@@ -634,6 +748,12 @@ try {
           <td>GET</td>
           <td>Get specific seminar</td>
           <td>Single seminar object</td>
+        </tr>
+        <tr>
+          <td><code>/search</code></td>
+          <td>GET</td>
+          <td>Search across courses, seminars, and sessions</td>
+          <td>Search results object with metadata</td>
         </tr>
       </tbody>
     </table>
