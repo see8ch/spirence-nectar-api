@@ -15,7 +15,7 @@
     <script type="module">
             
         import { API_USER, API_PASSWORD, API_CONFIG } from './config.js';
-        import { getSpirenceContent, getCoursesOnly } from './api.js';
+        import { getSpirenceContent, getCoursesOnly, getSeminarsOnly } from './api.js';
         
         // Helper function to format taxonomy slugs
         function formatSlug(slug) {
@@ -24,45 +24,89 @@
                 .replace(/\b\w/g, char => char.toUpperCase());
         }
 
+        // Helper function to decode HTML entities
+        function decodeHtmlEntities(text) {
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = text;
+            return textarea.value;
+        }
+
         const container = document.createElement('div');
         container.id = 'course-container';
 
         // Function to get all available content for the dropdown
         const getAllAvailableContent = async () => {
             try {
-                // console.log('Attempting to fetch all courses...');
+                // console.log('Attempting to fetch all courses and seminars...');
                 // console.log('API_USER:', API_USER);
                 // console.log('API_PASSWORD:', API_PASSWORD ? 'Set' : 'Not set');
                 
-                // Use the simpler courses-only API call that bypasses complex permission checks
-                const allCourses = await getCoursesOnly(API_USER, API_PASSWORD);
-                // console.log('Raw API response:', allCourses);
+                // Fetch both courses and seminars (handle errors gracefully)
+                const [allCourses, allSeminars] = await Promise.all([
+                    getCoursesOnly(API_USER, API_PASSWORD).catch(error => {
+                        console.log('Courses not available for this user:', error.message);
+                        return []; // Return empty array if courses are not accessible
+                    }),
+                    getSeminarsOnly(API_USER, API_PASSWORD).catch(error => {
+                        console.log('Seminars not available for this user:', error.message);
+                        return []; // Return empty array if seminars are not accessible
+                    })
+                ]);
+                
+                // console.log('Raw API response - Courses:', allCourses);
+                // console.log('Raw API response - Seminars:', allSeminars);
                 
                 const contentOptions = [];
                 
+                // Process courses
                 if (Array.isArray(allCourses)) {
                     // console.log(`Found ${allCourses.length} courses`);
                     allCourses.forEach(course => {
-                        // console.log('Processing course:', course.id, course.courseTitle);
-                        const title = course.courseTitle || 'Untitled Course';
-                        const subtitle = course.courseSubtitle || '';
+                        // console.log('Processing course:', course.id, course.title);
+                        const title = decodeHtmlEntities(course.title || 'Untitled Course');
+                        const subtitle = decodeHtmlEntities(course.subtitle || '');
                         const displayText = subtitle ? `${title}: ${subtitle}` : `${title}`;
                         contentOptions.push({
                             value: `course-${course.id}`,
-                            text: displayText,
+                            text: `${displayText} [Course]`,
                             type: 'course',
                             id: course.id,
-                            publishDate: course.publishDate || course.date || new Date(0) // Use publish date or fallback
+                            publishDate: course.publishDate || course.date || new Date(0),
+                            contentType: 'course'
                         });
                     });
-                    
-                    // Sort courses alphabetically by title for dropdown display
-                    contentOptions.sort((a, b) => {
-                        const titleA = a.text.toLowerCase();
-                        const titleB = b.text.toLowerCase();
-                        return titleA.localeCompare(titleB);
+                }
+                
+                // Process seminars
+                if (Array.isArray(allSeminars)) {
+                    // console.log(`Found ${allSeminars.length} seminars`);
+                    allSeminars.forEach(seminar => {
+                        // console.log('Processing seminar:', seminar.id, seminar.title);
+                        const title = decodeHtmlEntities(seminar.title || 'Untitled Seminar');
+                        const subtitle = decodeHtmlEntities(seminar.subtitle || '');
+                        const displayText = subtitle ? `${title}: ${subtitle}` : `${title}`;
+                        contentOptions.push({
+                            value: `seminar-${seminar.id}`,
+                            text: `${displayText} [Seminar]`,
+                            type: 'seminar',
+                            id: seminar.id,
+                            publishDate: seminar.publishDate || seminar.date || new Date(0),
+                            contentType: 'seminar'
+                        });
                     });
                 }
+                
+                // Sort content by type first (courses then seminars), then alphabetically by title
+                contentOptions.sort((a, b) => {
+                    // First sort by content type (courses before seminars)
+                    if (a.contentType !== b.contentType) {
+                        return a.contentType === 'course' ? -1 : 1;
+                    }
+                    // Then sort alphabetically by title within each type
+                    const titleA = a.text.toLowerCase();
+                    const titleB = b.text.toLowerCase();
+                    return titleA.localeCompare(titleB);
+                });
                 
                 // console.log(`Final content options:`, contentOptions);
                 return contentOptions;
@@ -86,7 +130,7 @@
                     container.innerHTML = '';
                     // console.log(data);
 
-                    // Build Course
+                    // Build Course/Seminar
                     const buildCourse = (course, courseIndex) => {
                         // Create course container
                         const courseContainer = document.createElement('div');
@@ -94,23 +138,26 @@
                         
                         if (typeof courseIndex === "number") {
                             const courseCount = document.createElement('h5');
-                            courseCount.textContent = `Course ${courseIndex + 1}`;
+                            // Determine if this is a course or seminar based on sessions
+                            const contentType = course.sessions && course.sessions.length > 0 ? 'Course' : 'Seminar';
+                            courseCount.textContent = `${contentType} ${courseIndex + 1}`;
                             courseContainer.appendChild(courseCount);
                         }
 
-                        // Course Heading
+                        // Course/Seminar Heading
                         const courseHeading = document.createElement('h5');
-                        courseHeading.innerHTML = 'Course <span>| ID: ' + course.id + '</span>';
+                        const contentType = course.sessions && course.sessions.length > 0 ? 'Course' : 'Seminar';
+                        courseHeading.innerHTML = `${contentType} <span>| ID: ${course.id}</span>`;
                         courseContainer.appendChild(courseHeading);
 
-                        // Course title
+                        // Course/Seminar title
                         const header = document.createElement('h2');
-                        header.textContent = course.courseTitle;
+                        header.textContent = course.title;
                         courseContainer.appendChild(header);
 
-                        // Course subtitle
+                        // Course/Seminar subtitle
                         const subtitle = document.createElement('h4');
-                        subtitle.textContent = course.courseSubtitle ? course.courseSubtitle : '';
+                        subtitle.textContent = course.subtitle ? course.subtitle : '';
                         courseContainer.appendChild(subtitle);
 
                         // Create session container div
@@ -121,15 +168,37 @@
                         const sessionMedia = document.createElement('div');
                         sessionMedia.classList.add('session-media');
 
-                        // Show course thumbnail if available
-                        if (course.courseThumbnail) {
+                        // Show course/seminar thumbnail if available
+                        if (course.thumbnail) {
                             const thumbnail = document.createElement('img');
                             // Handle both clean API format (string) and legacy format (object with url property)
-                            thumbnail.src = typeof course.courseThumbnail === 'string' ? 
-                                course.courseThumbnail : 
-                                course.courseThumbnail.url;
-                            thumbnail.alt = course.courseTitle;
+                            thumbnail.src = typeof course.thumbnail === 'string' ? 
+                                course.thumbnail : 
+                                course.thumbnail.url;
+                            thumbnail.alt = course.title;
                             sessionMedia.appendChild(thumbnail);
+                        }
+
+                        // For seminars, add video/audio directly to the main content
+                        if (!course.sessions || course.sessions.length === 0) {
+                            // This is a seminar, add video/audio to main media area
+                            if (course.vimeoId) {
+                                const vimeoEmbed = document.createElement('iframe');
+                                vimeoEmbed.src = `https://player.vimeo.com/video/${course.vimeoId}`;
+                                vimeoEmbed.setAttribute('width', '640');
+                                vimeoEmbed.setAttribute('height', '360');
+                                vimeoEmbed.setAttribute('frameborder', '0');
+                                vimeoEmbed.setAttribute('allow', 'autoplay; fullscreen');
+                                vimeoEmbed.setAttribute('allowfullscreen', '');
+                                sessionMedia.appendChild(vimeoEmbed);
+                            }
+
+                            if (course.audio) {
+                                const audioPlayer = document.createElement('audio');
+                                audioPlayer.setAttribute('controls', '');
+                                audioPlayer.src = course.audio;
+                                sessionMedia.appendChild(audioPlayer);
+                            }
                         }
 
                         // Create session info div
@@ -137,20 +206,50 @@
                         sessionInfo.classList.add('session-info');
                         
                         const description = document.createElement('p');
-                        description.textContent = course.courseDescription;
+                        description.innerHTML = course.description;
                         sessionInfo.appendChild(description);
 
                         // Add contributor info if available
-                        if (course.contributor && course.contributor.name) {
+                        if (course.contributor) {
                             const contributorInfo = document.createElement('p');
-                            contributorInfo.innerHTML = '<strong>Contributor:</strong> ' + course.contributor.name;
-                            sessionInfo.appendChild(contributorInfo);
+                            let contributorText = '<strong>Contributor:</strong> ';
+                            
+                            // Handle both single contributor object and array of contributors
+                            if (Array.isArray(course.contributor)) {
+                                const contributorNames = course.contributor
+                                    .filter(contrib => contrib.name)
+                                    .map(contrib => contrib.name);
+                                contributorText += contributorNames.join(', ');
+                            } else if (course.contributor.name) {
+                                contributorText += course.contributor.name;
+                            }
+                            
+                            if (contributorText !== '<strong>Contributor:</strong> ') {
+                                contributorInfo.innerHTML = contributorText;
+                                sessionInfo.appendChild(contributorInfo);
+                            }
                         }
 
-                        // Show course taxonomy fields.
+                        // Show seminar date if available
+                        if (course.date) {
+                            const dateInfo = document.createElement('p');
+                            const dateObj = new Date(course.date);
+                            const formattedDate = dateObj.toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            });
+                            dateInfo.innerHTML = '<strong>Date:</strong> ' + formattedDate;
+                            sessionInfo.appendChild(dateInfo);
+                        }
+
+                        // Show course/seminar taxonomy fields.
                         const categories = document.createElement('p');
-                        const formattedCategories = course.courseCategory && course.courseCategory.length ?
-                            course.courseCategory.map(formatSlug).join(', ') : 'None';
+                        const formattedCategories = course.category && course.category.length ?
+                            course.category.map(formatSlug).join(', ') : 'None';
                         categories.innerHTML = `<strong>Categories:</strong> ${formattedCategories}`;
                         sessionInfo.appendChild(categories);
 
@@ -162,7 +261,7 @@
                             sessionInfo.appendChild(pathwayElem);
                         }
 
-                        // Add JSON response display for course
+                        // Add JSON response display for course/seminar
                         const courseJsonToggle = document.createElement('a');
                         courseJsonToggle.className = 'json-toggle';
                         courseJsonToggle.href = '#';
@@ -194,7 +293,8 @@
                         
                         const requestExample = document.createElement('pre');
                         requestExample.style.fontSize = '1.1rem';
-                        requestExample.textContent = `const response = await fetch('https://app.spirencewellness.com/nectar/course/${course.id}', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Basic ' + btoa('username:password'),\n    'Content-Type': 'application/json'\n  }\n});\n\nconst courseData = await response.json();`;
+                        const endpoint = course.sessions && course.sessions.length > 0 ? 'course' : 'seminar';
+                        requestExample.textContent = `const response = await fetch('https://app.spirencewellness.com/nectar/${endpoint}/${course.id}', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Basic ' + btoa('username:password'),\n    'Content-Type': 'application/json'\n  }\n});\n\nconst ${endpoint}Data = await response.json();`;
                         
                         requestSection.appendChild(requestTitle);
                         requestSection.appendChild(requestExample);
@@ -230,8 +330,8 @@
                         
                         container.appendChild(courseContainer);
 
-                        // Build sessions
-                        if (course.sessions && Array.isArray(course.sessions)) {
+                        // Build sessions (only for courses, not seminars)
+                        if (course.sessions && Array.isArray(course.sessions) && course.sessions.length > 0) {
                             course.sessions.forEach((session, index) => {
                                 const sessionContainer = document.createElement('div');
                                 sessionContainer.classList.add('session');
@@ -279,9 +379,9 @@
                                 sessionInfo.appendChild(sessionDesc);
 
                                 // Show session taxonomy field.
-                                if (session.sessionCategory && session.sessionCategory.length > 0) {
+                                if (session.category && session.category.length > 0) {
                                     const sessionCat = document.createElement('p');
-                                    const formattedSessionCats = session.sessionCategory.map(formatSlug).join(', ');
+                                    const formattedSessionCats = session.category.map(formatSlug).join(', ');
                                     sessionCat.innerHTML = `<strong>Categories:</strong> ${formattedSessionCats}`;
                                     sessionInfo.appendChild(sessionCat);
                                 }
@@ -362,11 +462,8 @@
                                 
                                 container.appendChild(sessionContainer);
                             });
-                        } else {
-                            const noSessions = document.createElement('p');
-                            noSessions.textContent = 'No sessions available for this course.';
-                            container.appendChild(noSessions);
                         }
+                        // Note: For seminars (no sessions), all content is displayed in the main course container above
                     };
 
                     // Multiple Courses
@@ -402,7 +499,7 @@
                 // Add basic options for known content
                 const defaultOption = document.createElement('option');
                 defaultOption.value = '';
-                defaultOption.textContent = 'Loading Courses...';
+                defaultOption.textContent = 'Loading Content...';
                 contentSelector.appendChild(defaultOption);
                 
                 const courseOption = document.createElement('option');
@@ -411,6 +508,13 @@
                 courseOption.dataset.type = 'course';
                 courseOption.dataset.contentId = '8639';
                 contentSelector.appendChild(courseOption);
+                
+                const seminarOption = document.createElement('option');
+                seminarOption.value = 'seminar-1234';
+                seminarOption.textContent = 'Sample Seminar [Seminar]';
+                seminarOption.dataset.type = 'seminar';
+                seminarOption.dataset.contentId = '1234';
+                contentSelector.appendChild(seminarOption);
                 
                 // Don't auto-load anything in basic mode - let user select
                 // console.log('Basic dropdown setup complete - waiting for user selection');
@@ -526,7 +630,7 @@
 
     <div class="container">
         <div id="course-selector">
-            <div class="label">Select Course</div>
+            <div class="label">Select Content</div>
             <i class="fa-solid fa-chevron-down"></i>
         </div>
 

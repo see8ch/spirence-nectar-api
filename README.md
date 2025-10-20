@@ -113,6 +113,36 @@ const response = await fetch('https://app.spirencewellness.com/nectar/session/12
 const session = await response.json();
 ```
 
+#### Get All Seminars
+**GET** `/seminars` - Returns all seminars you have access to. Automatically excludes seminars with future dates.
+
+```javascript
+const response = await fetch('https://app.spirencewellness.com/nectar/seminars', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const seminars = await response.json();
+```
+
+#### Get Specific Seminar
+**GET** `/seminar/{id}` - Returns a specific seminar with audio/video content filtered based on your permissions.
+
+```javascript
+const response = await fetch('https://app.spirencewellness.com/nectar/seminar/8020', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const seminar = await response.json();
+```
+
 ## Response Format
 
 ### Course List Response
@@ -123,12 +153,12 @@ const session = await response.json();
 [
   {
     "id": 123,
-    "courseTitle": "Beyond Compulsion",
-    "courseSubtitle": "Understanding Behavioral Addictions",
-    "courseDescription": "A comprehensive exploration of behavioral addictions...",
-    "courseCategory": ["addiction", "recovery"],
+    "title": "Beyond Compulsion",
+    "subtitle": "Understanding Behavioral Addictions",
+    "description": "A comprehensive exploration of behavioral addictions...",
+    "category": ["addiction", "recovery"],
     "pathway": ["behavioral-health"],
-    "courseThumbnail": "https://example.com/thumbnail.jpg",
+    "thumbnail": "https://example.com/thumbnail.jpg",
     "contributor": {
       "name": "Dr. Sarah Johnson",
       "credentials": "PhD, LCSW",
@@ -147,12 +177,12 @@ const session = await response.json();
 ```json
 {
   "id": 123,
-  "courseTitle": "Beyond Compulsion",
-  "courseSubtitle": "Understanding Behavioral Addictions", 
-  "courseDescription": "Get a deeper understanding of behavioral addictions—like gambling, internet use, or sex—and the underlying reasons behind them...",
-  "courseCategory": ["addiction", "recovery", "trauma"],
+  "title": "Beyond Compulsion",
+  "subtitle": "Understanding Behavioral Addictions", 
+  "description": "Get a deeper understanding of behavioral addictions—like gambling, internet use, or sex—and the underlying reasons behind them...",
+  "category": ["addiction", "recovery", "trauma"],
   "pathway": ["behavioral-health"],
-  "courseThumbnail": "https://example.com/thumbnail.jpg",
+  "thumbnail": "https://example.com/thumbnail.jpg",
   "contributor": {
     "name": "Dr. Sarah Johnson",
     "credentials": "PhD, LCSW",
@@ -165,7 +195,7 @@ const session = await response.json();
       "description": "Practical approaches to recovery...",
       "audio": "https://example.com/audio.mp3",
       "vimeoId": "https://vimeo.com/123456790",
-      "sessionCategory": ["strategies"],
+      "category": ["strategies"],
       "thumbnail": "https://example.com/session-thumb.jpg",
       "contributor": [
         {
@@ -186,9 +216,9 @@ const session = await response.json();
 ```json
 {
   "id": 12345,
-  "courseTitle": "Introduction to Behavioral Addictions",
-  "courseSubtitle": "",
-  "courseDescription": "",
+  "title": "Introduction to Behavioral Addictions",
+  "subtitle": "",
+  "description": "",
   "sessions": [
     {
       "id": 12345,
@@ -196,7 +226,7 @@ const session = await response.json();
       "description": "Practical approaches to recovery...",
       "audio": "https://example.com/audio2.mp3",
       "vimeoId": "https://vimeo.com/123456790",
-      "sessionCategory": ["strategies"],
+      "category": ["strategies"],
       "thumbnail": "https://example.com/session-thumb2.jpg",
       "contributor": [
         {
@@ -207,6 +237,54 @@ const session = await response.json();
       ]
     }
   ]
+}
+```
+
+### Seminar List Response
+
+**GET** `/seminars` returns an array of seminar objects:
+
+```json
+[
+  {
+    "id": 8020,
+    "title": "ADHD at Work: Rethinking Performance and Cognitive Fit",
+    "subtitle": "Exploring workplace neurodiversity",
+    "description": "What if ADHD isn't a deficit—but a different way of thinking? This seminar takes a fresh look at ADHD in the workplace...",
+    "category": ["leadership", "relationships", "work"],
+    "pathway": [],
+    "thumbnail": "https://example.com/seminar-thumbnail.jpg",
+    "publishDate": "2025-07-07T00:00:00-04:00",
+    "date": "2025-07-07 00:00:00",
+    "contributor": {
+      "name": "Dr. Jane Smith",
+      "credentials": "PhD, Licensed Psychologist",
+      "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+    }
+  }
+]
+```
+
+### Single Seminar Response
+
+**GET** `/seminar/{id}` returns a seminar object:
+
+```json
+{
+  "id": 8020,
+  "title": "ADHD at Work: Rethinking Performance and Cognitive Fit",
+  "description": "What if ADHD isn't a deficit—but a different way of thinking? This seminar takes a fresh look at ADHD in the workplace...",
+  "category": ["leadership", "relationships", "work"],
+  "pathway": [],
+  "thumbnail": "https://example.com/seminar-thumbnail.jpg",
+  "date": "2025-07-07 00:00:00",
+  "contributor": {
+    "name": "Dr. Jane Smith",
+    "credentials": "PhD, Licensed Psychologist",
+    "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+  },
+  "audio": "https://example.com/seminar-audio.mp3",
+  "vimeoId": "1095087916?h=ceba0b27ed"
 }
 ```
 
@@ -259,7 +337,7 @@ response = requests.get(
 
 if response.status_code == 200:
     course = response.json()
-    print(f"Course: {course['courseTitle']}")
+    print(f"Course: {course['title']}")
     for session in course['sessions']:
         print(f"  - {session['title']}")
         if session['audio']:
@@ -268,6 +346,33 @@ if response.status_code == 200:
             print(f"    Video: {session['vimeoId']}")
 else:
     print(f"Error: {response.status_code}")
+```
+
+### Fetch Seminars (JavaScript)
+
+```javascript
+// Fetch all seminars
+const username = 'username';
+const password = 'password';
+const credentials = btoa(`${username}:${password}`);
+
+fetch('https://app.spirencewellness.com/nectar/seminars', {
+  method: 'GET',
+  headers: {
+    'Authorization': `Basic ${credentials}`,
+    'Content-Type': 'application/json'
+  }
+})
+.then(response => response.json())
+.then(seminars => {
+  console.log('Seminars:', seminars);
+  seminars.forEach(seminar => {
+    console.log(`- ${seminar.title}`);
+    if (seminar.date) {
+      console.log(`  Date: ${seminar.date}`);
+    }
+  });
+});
 ```
 
 ### cURL Examples
@@ -285,6 +390,16 @@ curl -X GET "https://app.spirencewellness.com/nectar/course/479" \
 
 # Get specific session
 curl -X GET "https://app.spirencewellness.com/nectar/session/12345" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get all seminars
+curl -X GET "https://app.spirencewellness.com/nectar/seminars" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get specific seminar
+curl -X GET "https://app.spirencewellness.com/nectar/seminar/8020" \
   -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
   -H "Content-Type: application/json"
 ```
@@ -393,6 +508,22 @@ try {
 }
 ```
 
+## Content Types
+
+The Nectar API provides access to two main content types:
+
+### Courses
+Multi-session educational content with structured learning paths. Each course contains multiple sessions, and users can access individual sessions or the complete course.
+
+### Seminars  
+Single-session content focused on specific topics. Seminars are standalone educational sessions without associated sub-sessions. Seminars with future dates are automatically excluded from API responses.
+
+### Key Differences
+- **Courses:** Have multiple sessions accessible via `/course/{id}` or individual `/session/{id}` endpoints
+- **Seminars:** Single content pieces accessible via `/seminar/{id}` endpoint only
+- **Sessions:** Individual components of courses, accessible via `/session/{id}` endpoint
+```
+
 ## Best Practices
 
 ### Performance Optimization
@@ -423,16 +554,19 @@ try {
 | `/courses` | GET | Get all accessible courses with sessions | Array of course objects |
 | `/course/{id}` | GET | Get specific course with all sessions | Single course object |
 | `/session/{id}` | GET | Get specific session | Session wrapped as course object |
+| `/seminars` | GET | Get all accessible seminars (excludes future dates) | Array of seminar objects |
+| `/seminar/{id}` | GET | Get specific seminar | Single seminar object |
 
 ## Demo and Usage
 
 A demonstration of how to use this API is implemented in `index.html`. The demo includes:
 
-- A dropdown to select the query type (course or session)
-- An input box for entering an id
-- A button that loads the content using the Nectar API
+- A dropdown to select from all available courses and seminars
+- Dynamic content display for both courses (with sessions) and seminars
+- Real-time API integration showing how to fetch and display content
+- JSON view toggle to inspect the raw API responses
 
-By clicking the button, you can see how the API fetches data and dynamically builds the HTML interface with the course/session content.
+By selecting content from the dropdown, you can see how the API fetches data and dynamically builds the HTML interface with the course/session/seminar content.
 
 ---
 

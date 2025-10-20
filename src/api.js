@@ -1,5 +1,35 @@
 import { API_CONFIG } from './config.js';
 
+async function getSeminarsOnly(username, appPassword) {
+    const auth = 'Basic ' + btoa(`${username}:${appPassword}`);
+    const endpoints = API_CONFIG.getEndpoints();
+    
+    try {
+        const seminarsEndpoint = endpoints.seminars;
+        // console.log('Fetching seminars from Nectar API:', seminarsEndpoint);
+        
+        const seminarsRes = await fetch(seminarsEndpoint, {
+            headers: {
+                'Authorization': auth,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        });
+        
+        if (!seminarsRes.ok) {
+            throw new Error(`Error fetching seminars: ${seminarsRes.status} ${seminarsRes.statusText}`);
+        }
+        
+        const seminars = await seminarsRes.json();
+        // console.log(`Fetched ${seminars.length} seminars from clean API`);
+        return seminars;
+
+    } catch (error) {
+        console.error('Error in getSeminarsOnly:', error);
+        throw error;
+    }
+}
+
 async function getCoursesOnly(username, appPassword) {
     const auth = 'Basic ' + btoa(`${username}:${appPassword}`);
     const endpoints = API_CONFIG.getEndpoints();
@@ -69,6 +99,39 @@ async function getSpirenceContent(username, appPassword, type, id) {
                     }
                 }
                 return fullCourses;
+            } else if (type === 'seminar') {
+                const seminarsEndpoint = endpoints.seminars;
+                // console.log('Fetching seminars from Nectar API:', seminarsEndpoint);
+                
+                const seminarsRes = await fetch(seminarsEndpoint, {
+                    headers: {
+                        'Authorization': auth,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!seminarsRes.ok) {
+                    throw new Error(`Error fetching seminars: ${seminarsRes.status} ${seminarsRes.statusText}`);
+                }
+                
+                const seminars = await seminarsRes.json();
+                // console.log(`Fetched ${seminars.length} seminars from Nectar API`);
+                
+                const fullSeminars = [];
+                for (const seminar of seminars) {
+                    try {
+                        const seminarDetail = await getSpirenceContent(username, appPassword, 'seminar', seminar.id);
+                        fullSeminars.push(seminarDetail);
+                    } catch (error) {
+                        console.warn(`Failed to fetch details for seminar ${seminar.id}:`, error);
+                        fullSeminars.push({
+                            ...seminar,
+                            sessions: [] 
+                        });
+                    }
+                }
+                return fullSeminars;
             } else if (type === 'session') {
                 throw new Error('Fetching all sessions is not supported. Please provide a session id.');
             }
@@ -94,6 +157,26 @@ async function getSpirenceContent(username, appPassword, type, id) {
                 const course = await courseRes.json();
                 // console.log(`Fetched course ${id} from Nectar API`);
                 return course;
+                
+            } else if (type === 'seminar') {
+                const seminarEndpoint = endpoints.seminar(id);
+                // console.log('Fetching seminar from Nectar API:', seminarEndpoint);
+                
+                const seminarRes = await fetch(seminarEndpoint, {
+                    headers: {
+                        'Authorization': auth,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!seminarRes.ok) {
+                    throw new Error(`Error fetching seminar ${id}: ${seminarRes.status} ${seminarRes.statusText}`);
+                }
+                
+                const seminar = await seminarRes.json();
+                // console.log(`Fetched seminar ${id} from Nectar API`);
+                return seminar;
                 
             } else if (type === 'session') {
                 const sessionEndpoint = endpoints.session(id);
@@ -122,4 +205,4 @@ async function getSpirenceContent(username, appPassword, type, id) {
     }
 }
 
-export { getSpirenceContent, getCoursesOnly };
+export { getSpirenceContent, getCoursesOnly, getSeminarsOnly };
