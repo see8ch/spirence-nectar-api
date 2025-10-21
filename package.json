@@ -4,7 +4,7 @@
   "description": "Powering Prevention Through Insight and Connection - Spirence Nectar API Integration",
   "main": "src/api.js",
   "scripts": {
-    "start": "live-server src",
+    "start": "live-server src --host=localhost --port=3001",
     "test": "echo \"No tests specified\" && exit 0"
   },
   "dependencies": {
