@@ -15,7 +15,7 @@
     <script type="module">
             
         import { API_USER, API_PASSWORD, API_CONFIG } from './config.js';
-        import { getSpirenceContent, getCoursesOnly, getSeminarsOnly } from './api.js';
+        import { getSpirenceContent, getCoursesOnly, getSeminarsOnly, getCoachingsOnly } from './api.js';
         
         // Helper function to format taxonomy slugs
         function formatSlug(slug) {
@@ -41,8 +41,8 @@
                 // console.log('API_USER:', API_USER);
                 // console.log('API_PASSWORD:', API_PASSWORD ? 'Set' : 'Not set');
                 
-                // Fetch both courses and seminars (handle errors gracefully)
-                const [allCourses, allSeminars] = await Promise.all([
+                // Fetch all available content types (handle errors gracefully)
+                const [allCourses, allSeminars, allCoachings] = await Promise.all([
                     getCoursesOnly(API_USER, API_PASSWORD).catch(error => {
                         console.log('Courses not available for this user:', error.message);
                         return []; // Return empty array if courses are not accessible
@@ -50,6 +50,10 @@
                     getSeminarsOnly(API_USER, API_PASSWORD).catch(error => {
                         console.log('Seminars not available for this user:', error.message);
                         return []; // Return empty array if seminars are not accessible
+                    }),
+                    getCoachingsOnly(API_USER, API_PASSWORD).catch(error => {
+                        console.log('Coachings not available for this user:', error.message);
+                        return []; // Return empty array if coachings are not accessible
                     })
                 ]);
                 
@@ -95,12 +99,30 @@
                         });
                     });
                 }
+
+                // Process coachings
+                if (Array.isArray(allCoachings)) {
+                    allCoachings.forEach(coaching => {
+                        const title = decodeHtmlEntities(coaching.title || 'Untitled Coaching');
+                        const subtitle = decodeHtmlEntities(coaching.subtitle || '');
+                        const displayText = subtitle ? `${title}: ${subtitle}` : `${title}`;
+                        contentOptions.push({
+                            value: `coaching-${coaching.id}`,
+                            text: `${displayText} [Coaching]`,
+                            type: 'coaching',
+                            id: coaching.id,
+                            publishDate: coaching.publishDate || coaching.date || new Date(0),
+                            contentType: 'coaching'
+                        });
+                    });
+                }
                 
-                // Sort content by type first (courses then seminars), then alphabetically by title
+                // Sort content by type first, then alphabetically by title
                 contentOptions.sort((a, b) => {
-                    // First sort by content type (courses before seminars)
+                    // First sort by content type
                     if (a.contentType !== b.contentType) {
-                        return a.contentType === 'course' ? -1 : 1;
+                        const typeOrder = { course: 0, seminar: 1, coaching: 2 };
+                        return (typeOrder[a.contentType] ?? 99) - (typeOrder[b.contentType] ?? 99);
                     }
                     // Then sort alphabetically by title within each type
                     const titleA = a.text.toLowerCase();
@@ -131,23 +153,33 @@
                     // console.log(data);
 
                     // Build Course/Seminar
-                    const buildCourse = (course, courseIndex) => {
+                    const buildCourse = (course, courseIndex, selectedType) => {
+                        const contentTypeLabel = (() => {
+                            if (selectedType === 'course') {
+                                return 'Course';
+                            }
+                            if (selectedType === 'coaching') {
+                                return 'Coaching';
+                            }
+                            if (selectedType === 'seminar') {
+                                return 'Seminar';
+                            }
+                            return course.sessions && course.sessions.length > 0 ? 'Course' : 'Seminar';
+                        })();
+
                         // Create course container
                         const courseContainer = document.createElement('div');
                         courseContainer.className = 'course-container';
                         
                         if (typeof courseIndex === "number") {
                             const courseCount = document.createElement('h5');
-                            // Determine if this is a course or seminar based on sessions
-                            const contentType = course.sessions && course.sessions.length > 0 ? 'Course' : 'Seminar';
-                            courseCount.textContent = `${contentType} ${courseIndex + 1}`;
+                            courseCount.textContent = `${contentTypeLabel} ${courseIndex + 1}`;
                             courseContainer.appendChild(courseCount);
                         }
 
                         // Course/Seminar Heading
                         const courseHeading = document.createElement('h5');
-                        const contentType = course.sessions && course.sessions.length > 0 ? 'Course' : 'Seminar';
-                        courseHeading.innerHTML = `${contentType} <span>| ID: ${course.id}</span>`;
+                        courseHeading.innerHTML = `${contentTypeLabel} <span>| ID: ${course.id}</span>`;
                         courseContainer.appendChild(courseHeading);
 
                         // Course/Seminar title
@@ -293,7 +325,7 @@
                         
                         const requestExample = document.createElement('pre');
                         requestExample.style.fontSize = '1.1rem';
-                        const endpoint = course.sessions && course.sessions.length > 0 ? 'course' : 'seminar';
+                        const endpoint = contentTypeLabel.toLowerCase();
                         requestExample.textContent = `const response = await fetch('https://app.spirencewellness.com/nectar/${endpoint}/${course.id}', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Basic ' + btoa('username:password'),\n    'Content-Type': 'application/json'\n  }\n});\n\nconst ${endpoint}Data = await response.json();`;
                         
                         requestSection.appendChild(requestTitle);
@@ -469,10 +501,10 @@
                     // Multiple Courses
                     if (Array.isArray(data)) {
                         data.forEach((course, index) => {
-                            buildCourse(course, index);
+                            buildCourse(course, index, type);
                         });
                     } else {
-                        buildCourse(data);
+                        buildCourse(data, undefined, type);
                     }
                 })
                 .catch(err => {
@@ -515,6 +547,13 @@
                 seminarOption.dataset.type = 'seminar';
                 seminarOption.dataset.contentId = '1234';
                 contentSelector.appendChild(seminarOption);
+
+                const coachingOption = document.createElement('option');
+                coachingOption.value = 'coaching-1235';
+                coachingOption.textContent = 'Sample Coaching [Coaching]';
+                coachingOption.dataset.type = 'coaching';
+                coachingOption.dataset.contentId = '1235';
+                contentSelector.appendChild(coachingOption);
                 
                 // Don't auto-load anything in basic mode - let user select
                 // console.log('Basic dropdown setup complete - waiting for user selection');

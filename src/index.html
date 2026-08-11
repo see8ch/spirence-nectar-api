@@ -201,6 +201,36 @@ const seminars = await response.json();</code></pre>
 const seminar = await response.json();</code></pre>
     </div>
 
+    <h4>Get All Coaching Sessions</h4>
+    <p><strong>GET</strong> <code>/coachings</code> Returns all coaching sessions you have access to.</p>
+    
+    <div class="code-block">
+<pre><code>const response = await fetch('https://app.spirencewellness.com/nectar/coachings', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const coachings = await response.json();</code></pre>
+    </div>
+
+    <h4>Get Specific Coaching Session</h4>
+    <p><strong>GET</strong> <code>/coaching/{id}</code> Returns a specific coaching session with audio/video content filtered based on your permissions.</p>
+    
+    <div class="code-block">
+<pre><code>const response = await fetch('https://app.spirencewellness.com/nectar/coaching/9021', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const coaching = await response.json();</code></pre>
+    </div>
+
     <h2 id="data-structure">Response Format</h2>
 
     <h3>Course List Response</h3>
@@ -316,6 +346,50 @@ const seminar = await response.json();</code></pre>
 }</code></pre>
     </div>
 
+    <h3>Coaching List Response</h3>
+    <p><strong>GET</strong> <code>/coachings</code> returns an array of coaching objects:</p>
+    <div class="code-block">
+<pre><code>[
+  {
+    "id": 9021,
+    "title": "Navigating Stress in Real Time",
+    "subtitle": "Practical coaching for daily regulation",
+    "description": "Short-form coaching support focused on immediate, practical strategies...",
+    "category": ["stress", "resilience"],
+    "pathway": [],
+    "thumbnail": "https://example.com/coaching-thumbnail.jpg",
+    "publishDate": "2025-07-14T00:00:00-04:00",
+    "date": "2025-07-14 00:00:00",
+    "contributor": {
+      "name": "Dr. Jane Smith",
+      "credentials": "PhD, Licensed Psychologist",
+      "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+    }
+  }
+]</code></pre>
+    </div>
+
+    <h3>Single Coaching Response</h3>
+    <p><strong>GET</strong> <code>/coaching/{id}</code> returns a coaching object:</p>
+    <div class="code-block">
+<pre><code>{
+  "id": 9021,
+  "title": "Navigating Stress in Real Time",
+  "description": "Short-form coaching support focused on immediate, practical strategies...",
+  "category": ["stress", "resilience"],
+  "pathway": [],
+  "thumbnail": "https://example.com/coaching-thumbnail.jpg",
+  "date": "2025-07-14 00:00:00",
+  "contributor": {
+    "name": "Dr. Jane Smith",
+    "credentials": "PhD, Licensed Psychologist",
+    "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+  },
+  "audio": "https://example.com/coaching-audio.mp3",
+  "vimeoId": "1095087916?h=ceba0b27ed"
+}</code></pre>
+    </div>
+
     <div class="info">
       <strong>Session Discovery:</strong> The course list includes session IDs so you can either:
       <ul>
@@ -330,7 +404,7 @@ const seminar = await response.json();</code></pre>
 
     <h2>Content Types</h2>
 
-    <p>The Nectar API provides access to two main content types:</p>
+    <p>The Nectar API provides access to three main content types:</p>
 
     <h3>Courses</h3>
     <p>Multi-session educational content with structured learning paths. Each course contains multiple sessions, and users can access individual sessions or the complete course.</p>
@@ -338,10 +412,14 @@ const seminar = await response.json();</code></pre>
     <h3>Seminars</h3>  
     <p>Single-session content focused on specific topics. Seminars are standalone educational sessions without associated sub-sessions. Seminars with future dates are automatically excluded from API responses.</p>
 
+    <h3>Coaching</h3>
+    <p>Single-session coaching content focused on practical, actionable support. Coachings are standalone sessions without associated sub-sessions.</p>
+
     <h3>Key Differences</h3>
     <ul>
       <li><strong>Courses:</strong> Have multiple sessions accessible via <code>/course/{id}</code> or individual <code>/session/{id}</code> endpoints</li>
       <li><strong>Seminars:</strong> Single content pieces accessible via <code>/seminar/{id}</code> endpoint only</li>
+      <li><strong>Coaching:</strong> Single content pieces accessible via <code>/coaching/{id}</code> endpoint only</li>
       <li><strong>Sessions:</strong> Individual components of courses, accessible via <code>/session/{id}</code> endpoint</li>
     </ul>
 
@@ -413,6 +491,26 @@ fetch('https://app.spirencewellness.com/nectar/seminars', {
 });</code></pre>
     </div>
 
+    <h3>Fetch Coaching Sessions (JavaScript)</h3>
+    <div class="code-block">
+<pre><code>// Fetch all coaching sessions
+const username = 'username';
+const password = 'password';
+const credentials = btoa(`${username}:${password}`);
+
+fetch('https://app.spirencewellness.com/nectar/coachings', {
+  method: 'GET',
+  headers: {
+    'Authorization': `Basic ${credentials}`,
+    'Content-Type': 'application/json'
+  }
+})
+.then(response => response.json())
+.then(coachings => {
+  console.log('Coachings:', coachings);
+});</code></pre>
+    </div>
+
     <h3>cURL Examples</h3>
     <div class="code-block">
 <pre><code># Get all courses
@@ -437,6 +535,16 @@ curl -X GET "https://app.spirencewellness.com/nectar/seminars" \
 
 # Get specific seminar
 curl -X GET "https://app.spirencewellness.com/nectar/seminar/8020" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get all coachings
+curl -X GET "https://app.spirencewellness.com/nectar/coachings" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get specific coaching
+curl -X GET "https://app.spirencewellness.com/nectar/coaching/9021" \
   -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
   -H "Content-Type: application/json"</code></pre>
     </div>
@@ -634,6 +742,18 @@ try {
           <td>GET</td>
           <td>Get specific seminar</td>
           <td>Single seminar object</td>
+        </tr>
+        <tr>
+          <td><code>/coachings</code></td>
+          <td>GET</td>
+          <td>Get all accessible coaching sessions</td>
+          <td>Array of coaching objects</td>
+        </tr>
+        <tr>
+          <td><code>/coaching/{id}</code></td>
+          <td>GET</td>
+          <td>Get specific coaching session</td>
+          <td>Single coaching object</td>
         </tr>
       </tbody>
     </table>

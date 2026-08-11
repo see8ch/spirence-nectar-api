@@ -143,6 +143,36 @@ const response = await fetch('https://app.spirencewellness.com/nectar/seminar/80
 const seminar = await response.json();
 ```
 
+#### Get All Coachings
+**GET** `/coachings` - Returns all coaching sessions you have access to.
+
+```javascript
+const response = await fetch('https://app.spirencewellness.com/nectar/coachings', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const coachings = await response.json();
+```
+
+#### Get Specific Coaching
+**GET** `/coaching/{id}` - Returns a specific coaching session with audio/video content filtered based on your permissions.
+
+```javascript
+const response = await fetch('https://app.spirencewellness.com/nectar/coaching/9021', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Basic ' + btoa('username:password'),
+    'Content-Type': 'application/json'
+  }
+});
+
+const coaching = await response.json();
+```
+
 ## Response Format
 
 ### Course List Response
@@ -288,6 +318,54 @@ const seminar = await response.json();
 }
 ```
 
+### Coaching List Response
+
+**GET** `/coachings` returns an array of coaching objects:
+
+```json
+[
+  {
+    "id": 9021,
+    "title": "Navigating Stress in Real Time",
+    "subtitle": "Practical coaching for daily regulation",
+    "description": "Short-form coaching support focused on immediate, practical strategies...",
+    "category": ["stress", "resilience"],
+    "pathway": [],
+    "thumbnail": "https://example.com/coaching-thumbnail.jpg",
+    "publishDate": "2025-07-14T00:00:00-04:00",
+    "date": "2025-07-14 00:00:00",
+    "contributor": {
+      "name": "Dr. Jane Smith",
+      "credentials": "PhD, Licensed Psychologist",
+      "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+    }
+  }
+]
+```
+
+### Single Coaching Response
+
+**GET** `/coaching/{id}` returns a coaching object:
+
+```json
+{
+  "id": 9021,
+  "title": "Navigating Stress in Real Time",
+  "description": "Short-form coaching support focused on immediate, practical strategies...",
+  "category": ["stress", "resilience"],
+  "pathway": [],
+  "thumbnail": "https://example.com/coaching-thumbnail.jpg",
+  "date": "2025-07-14 00:00:00",
+  "contributor": {
+    "name": "Dr. Jane Smith",
+    "credentials": "PhD, Licensed Psychologist",
+    "display": "Dr. Jane Smith | PhD, Licensed Psychologist"
+  },
+  "audio": "https://example.com/coaching-audio.mp3",
+  "vimeoId": "1095087916?h=ceba0b27ed"
+}
+```
+
 > **Session Discovery:** The course list includes session IDs so you can either:
 > - Call `/course/{id}` to get the full course with all session details
 > - Call `/session/{sessionId}` to get individual session content
@@ -375,6 +453,27 @@ fetch('https://app.spirencewellness.com/nectar/seminars', {
 });
 ```
 
+### Fetch Coachings (JavaScript)
+
+```javascript
+// Fetch all coaching sessions
+const username = 'username';
+const password = 'password';
+const credentials = btoa(`${username}:${password}`);
+
+fetch('https://app.spirencewellness.com/nectar/coachings', {
+  method: 'GET',
+  headers: {
+    'Authorization': `Basic ${credentials}`,
+    'Content-Type': 'application/json'
+  }
+})
+.then(response => response.json())
+.then(coachings => {
+  console.log('Coachings:', coachings);
+});
+```
+
 ### cURL Examples
 
 ```bash
@@ -400,6 +499,16 @@ curl -X GET "https://app.spirencewellness.com/nectar/seminars" \
 
 # Get specific seminar
 curl -X GET "https://app.spirencewellness.com/nectar/seminar/8020" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get all coachings
+curl -X GET "https://app.spirencewellness.com/nectar/coachings" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -H "Content-Type: application/json"
+
+# Get specific coaching
+curl -X GET "https://app.spirencewellness.com/nectar/coaching/9021" \
   -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
   -H "Content-Type: application/json"
 ```
@@ -510,7 +619,7 @@ try {
 
 ## Content Types
 
-The Nectar API provides access to two main content types:
+The Nectar API provides access to three main content types:
 
 ### Courses
 Multi-session educational content with structured learning paths. Each course contains multiple sessions, and users can access individual sessions or the complete course.
@@ -518,9 +627,13 @@ Multi-session educational content with structured learning paths. Each course co
 ### Seminars  
 Single-session content focused on specific topics. Seminars are standalone educational sessions without associated sub-sessions. Seminars with future dates are automatically excluded from API responses.
 
+### Coachings
+Single-session coaching content focused on practical, actionable support. Coachings are standalone sessions without associated sub-sessions.
+
 ### Key Differences
 - **Courses:** Have multiple sessions accessible via `/course/{id}` or individual `/session/{id}` endpoints
 - **Seminars:** Single content pieces accessible via `/seminar/{id}` endpoint only
+- **Coachings:** Single content pieces accessible via `/coaching/{id}` endpoint only
 - **Sessions:** Individual components of courses, accessible via `/session/{id}` endpoint
 
 ## Best Practices
@@ -555,17 +668,19 @@ Single-session content focused on specific topics. Seminars are standalone educa
 | `/session/{id}` | GET | Get specific session | Session wrapped as course object |
 | `/seminars` | GET | Get all accessible seminars (excludes future dates) | Array of seminar objects |
 | `/seminar/{id}` | GET | Get specific seminar | Single seminar object |
+| `/coachings` | GET | Get all accessible coaching sessions | Array of coaching objects |
+| `/coaching/{id}` | GET | Get specific coaching session | Single coaching object |
 
 ## Demo and Usage
 
 A demonstration of how to use this API is implemented in `index.html`. The demo includes:
 
-- A dropdown to select from all available courses and seminars
-- Dynamic content display for both courses (with sessions) and seminars
+- A dropdown to select from all available courses, seminars, and coachings
+- Dynamic content display for courses (with sessions), seminars, and coachings
 - Real-time API integration showing how to fetch and display content
 - JSON view toggle to inspect the raw API responses
 
-By selecting content from the dropdown, you can see how the API fetches data and dynamically builds the HTML interface with the course/session/seminar content.
+By selecting content from the dropdown, you can see how the API fetches data and dynamically builds the HTML interface with the course/session/seminar/coaching content.
 
 ---
 

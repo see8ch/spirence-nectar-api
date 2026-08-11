@@ -30,6 +30,34 @@ async function getSeminarsOnly(username, appPassword) {
     }
 }
 
+async function getCoachingsOnly(username, appPassword) {
+    const auth = 'Basic ' + btoa(`${username}:${appPassword}`);
+    const endpoints = API_CONFIG.getEndpoints();
+    
+    try {
+        const coachingsEndpoint = endpoints.coachings;
+        
+        const coachingsRes = await fetch(coachingsEndpoint, {
+            headers: {
+                'Authorization': auth,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            }
+        });
+        
+        if (!coachingsRes.ok) {
+            throw new Error(`Error fetching coachings: ${coachingsRes.status} ${coachingsRes.statusText}`);
+        }
+        
+        const coachings = await coachingsRes.json();
+        return coachings;
+
+    } catch (error) {
+        console.error('Error in getCoachingsOnly:', error);
+        throw error;
+    }
+}
+
 async function getCoursesOnly(username, appPassword) {
     const auth = 'Basic ' + btoa(`${username}:${appPassword}`);
     const endpoints = API_CONFIG.getEndpoints();
@@ -132,6 +160,37 @@ async function getSpirenceContent(username, appPassword, type, id) {
                     }
                 }
                 return fullSeminars;
+            } else if (type === 'coaching') {
+                const coachingsEndpoint = endpoints.coachings;
+                
+                const coachingsRes = await fetch(coachingsEndpoint, {
+                    headers: {
+                        'Authorization': auth,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!coachingsRes.ok) {
+                    throw new Error(`Error fetching coachings: ${coachingsRes.status} ${coachingsRes.statusText}`);
+                }
+                
+                const coachings = await coachingsRes.json();
+                
+                const fullCoachings = [];
+                for (const coaching of coachings) {
+                    try {
+                        const coachingDetail = await getSpirenceContent(username, appPassword, 'coaching', coaching.id);
+                        fullCoachings.push(coachingDetail);
+                    } catch (error) {
+                        console.warn(`Failed to fetch details for coaching ${coaching.id}:`, error);
+                        fullCoachings.push({
+                            ...coaching,
+                            sessions: []
+                        });
+                    }
+                }
+                return fullCoachings;
             } else if (type === 'session') {
                 throw new Error('Fetching all sessions is not supported. Please provide a session id.');
             }
@@ -177,6 +236,23 @@ async function getSpirenceContent(username, appPassword, type, id) {
                 const seminar = await seminarRes.json();
                 // console.log(`Fetched seminar ${id} from Nectar API`);
                 return seminar;
+            } else if (type === 'coaching') {
+                const coachingEndpoint = endpoints.coaching(id);
+                
+                const coachingRes = await fetch(coachingEndpoint, {
+                    headers: {
+                        'Authorization': auth,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!coachingRes.ok) {
+                    throw new Error(`Error fetching coaching ${id}: ${coachingRes.status} ${coachingRes.statusText}`);
+                }
+                
+                const coaching = await coachingRes.json();
+                return coaching;
                 
             } else if (type === 'session') {
                 const sessionEndpoint = endpoints.session(id);
@@ -205,4 +281,4 @@ async function getSpirenceContent(username, appPassword, type, id) {
     }
 }
 
-export { getSpirenceContent, getCoursesOnly, getSeminarsOnly };
+export { getSpirenceContent, getCoursesOnly, getSeminarsOnly, getCoachingsOnly };
